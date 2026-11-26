@@ -1,0 +1,9 @@
+# 新闻内容和缓存都不进仓库（仓库是公开的）
+cache.json
+index.html
+site/
+update.log
+.updating
+*.tmp
+__pycache__/
+_test/

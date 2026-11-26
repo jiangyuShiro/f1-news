@@ -1,0 +1,63 @@
+name: 更新 F1 中文速递
+
+on:
+  schedule:
+    - cron: "*/30 * * * 1-4"    # 周一到周四（UTC）：每 30 分钟
+    - cron: "*/10 * * * 5,6,0"  # 周五到周日（比赛周末）：每 10 分钟
+  workflow_dispatch:            # 也可以在 Actions 页面手动点“Run workflow”
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: f1-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: 恢复翻译缓存（翻过的不再重复翻）
+        uses: actions/cache/restore@v4
+        with:
+          path: cache.json
+          key: f1-cache-${{ github.run_id }}
+          restore-keys: f1-cache-
+
+      - name: 抓新闻、翻译、生成加密网页
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
+        # 仓库是公开的，运行日志别人也能看到，所以不打印新闻内容
+        run: python f1news.py > /dev/null
+
+      - name: 保存翻译缓存
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: cache.json
+          key: f1-cache-${{ github.run_id }}
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4

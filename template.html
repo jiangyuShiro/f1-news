@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F1 中文速递</title>
+<style>
+  :root {
+    --bg: #0f1013; --panel: #17181d; --panel2: #1e2027; --line: #2a2d36;
+    --text: #ececef; --muted: #9a9ca6; --red: #e10600; --red-soft: rgba(225,6,0,.14);
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.6 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  a { color: inherit; text-decoration: none; }
+  button { font: inherit; }
+  header { position: sticky; top: 0; z-index: 5; background: rgba(15,16,19,.92); backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line); }
+  .bar { max-width: 1240px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; gap: 14px; }
+  .logo { font-weight: 800; font-size: 20px; letter-spacing: .5px; white-space: nowrap; }
+  .logo b { color: var(--red); font-style: italic; margin-right: 4px; }
+  .updated { color: var(--muted); font-size: 13px; margin-left: auto; text-align: right; }
+  .newcount { color: #fff; background: var(--red); border-radius: 999px; padding: 0 8px; font-size: 12px; margin-left: 6px; }
+  main { max-width: 1240px; margin: 0 auto; padding: 20px; display: grid; grid-template-columns: minmax(0,1fr) 360px; gap: 24px; }
+  @media (max-width: 920px) { main { grid-template-columns: 1fr; } }
+  @media (max-width: 560px) { .updated { font-size: 11px; } }
+
+  .digest { background: linear-gradient(135deg, rgba(225,6,0,.16), rgba(225,6,0,.03) 60%), var(--panel);
+    border: 1px solid rgba(225,6,0,.35); border-radius: var(--radius); padding: 16px 18px; margin-bottom: 18px; }
+  .digest h2 { margin: 0 0 8px; font-size: 16px; display: flex; gap: 8px; align-items: baseline; }
+  .digest h2 small { color: var(--muted); font-weight: 400; font-size: 12px; }
+  .digest ol { margin: 0; padding-left: 20px; }
+  .digest li { margin: 4px 0; }
+
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .chip { border: 1px solid var(--line); background: var(--panel); color: var(--muted); border-radius: 999px;
+    padding: 4px 14px; font-size: 13px; cursor: pointer; }
+  .chip.on { background: var(--red); border-color: var(--red); color: #fff; }
+
+  .news { display: grid; gap: 14px; }
+  .card { display: grid; grid-template-columns: 200px minmax(0,1fr); gap: 16px; background: var(--panel);
+    border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; transition: border-color .15s, transform .15s; }
+  .card:hover { border-color: #444857; transform: translateY(-1px); }
+  .card.noimg { grid-template-columns: 1fr; }
+  .thumb { width: 100%; height: 100%; min-height: 128px; object-fit: cover; background: var(--panel2); }
+  .body { padding: 14px 16px 14px 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .card.noimg .body { padding-left: 16px; }
+  .meta { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+  .kind { color: #fff; background: var(--red-soft); border: 1px solid rgba(225,6,0,.4); border-radius: 4px; padding: 0 6px; }
+  .new { color: #fff; background: var(--red); border-radius: 4px; padding: 0 6px; font-weight: 700; }
+  .title { font-size: 17px; font-weight: 700; line-height: 1.4; }
+  .summary { color: #c9cad1; font-size: 14px; }
+  .also { color: var(--muted); font-size: 12px; }
+  .also b { color: #c9cad1; font-weight: 600; }
+  .tags { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tag { font-size: 12px; color: var(--muted); background: var(--panel2); border-radius: 4px; padding: 0 6px; }
+  @media (max-width: 560px) { .card { grid-template-columns: 1fr; } .thumb { height: 170px; } .body { padding: 0 14px 14px; } }
+
+  aside { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+  .panel h2 { font-size: 14px; color: var(--muted); font-weight: 600; margin: 0 0 10px; letter-spacing: 1px; }
+  .race-name { font-size: 20px; font-weight: 800; }
+  .race-sub { color: var(--muted); font-size: 13px; }
+  .countdown { display: flex; gap: 8px; margin: 14px 0; }
+  .countdown div { flex: 1; background: var(--panel2); border-radius: 8px; text-align: center; padding: 8px 0; }
+  .countdown b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
+  .countdown span { font-size: 11px; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  td { padding: 6px 0; border-top: 1px solid var(--line); }
+  .sessions td:last-child { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .sessions tr.done td { opacity: .45; }
+  .sessions tr.next td:first-child { color: var(--red); font-weight: 700; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+  .pos { width: 28px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .who { padding-left: 10px; border-left: 3px solid var(--team, #555); }
+  .team { color: var(--muted); font-size: 12px; margin-left: 6px; }
+  .num { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .num.light { font-weight: 400; color: var(--muted); font-size: 13px; }
+  .more { margin-top: 8px; width: 100%; background: none; border: 1px solid var(--line); color: var(--muted);
+    border-radius: 8px; padding: 6px; cursor: pointer; }
+  .vids { display: grid; gap: 10px; }
+  .vid { display: grid; grid-template-columns: 120px 1fr; gap: 10px; align-items: center; font-size: 13px; }
+  .vid img { width: 120px; aspect-ratio: 16/9; object-fit: cover; border-radius: 6px; background: var(--panel2); }
+  .vid span { color: var(--muted); font-size: 12px; display: block; }
+  .posts a { display: block; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .posts a:first-child { border-top: 0; }
+  .empty { color: var(--muted); padding: 30px 0; text-align: center; }
+  footer { max-width: 1240px; margin: 0 auto; padding: 10px 20px 30px; color: #5d606b; font-size: 12px; }
+
+  /* ---------- 中文阅读页 ---------- */
+  .reader { position: fixed; inset: 0; z-index: 20; background: var(--bg); overflow-y: auto; display: none; }
+  .reader.open { display: block; }
+  .reader-bar { position: sticky; top: 0; background: rgba(15,16,19,.94); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .reader-bar .inner { max-width: 760px; margin: 0 auto; padding: 10px 20px; display: flex; align-items: center; gap: 12px; }
+  .back { background: none; border: 1px solid var(--line); color: var(--text); border-radius: 8px; padding: 5px 12px; cursor: pointer; font-size: 14px; }
+  .reader article { max-width: 760px; margin: 0 auto; padding: 24px 20px 60px; }
+  .reader h1 { font-size: 28px; line-height: 1.35; margin: 10px 0 8px; }
+  .reader .lead { color: var(--muted); font-size: 13px; margin-bottom: 18px; }
+  .reader .hero { width: 100%; border-radius: var(--radius); margin-bottom: 20px; aspect-ratio: 16/9; object-fit: cover; background: var(--panel2); }
+  .reader p { font-size: 17px; line-height: 1.9; margin: 0 0 1.1em; color: #dcdde2; }
+  .reader .note { color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; font-size: 14px; }
+  .reader .src { display: inline-block; margin-top: 18px; color: var(--muted); font-size: 13px; border-bottom: 1px dashed #555; }
+  .reader .others { margin-top: 28px; border-top: 1px solid var(--line); padding-top: 16px; }
+  .reader .others h3 { font-size: 15px; margin: 0 0 10px; color: var(--muted); }
+  .reader .other { padding: 10px 0; border-top: 1px solid var(--line); }
+  .reader .other:first-of-type { border-top: 0; }
+  .reader .other b { display: block; }
+  .reader .other span { color: var(--muted); font-size: 13px; }
+  @media (max-width: 560px) { .reader h1 { font-size: 22px; } .reader p { font-size: 16px; } }
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <div class="logo"><b>F1</b>中文速递</div>
+  <div class="updated" id="updated"></div>
+</div></header>
+
+<main>
+  <section>
+    <div id="digest"></div>
+    <div class="filters" id="filters"></div>
+    <div class="news" id="news"></div>
+  </section>
+  <aside>
+    <div class="panel" id="next"></div>
+    <div class="panel" id="last"></div>
+    <div class="panel">
+      <h2>积分榜</h2>
+      <div class="tabs" id="stabs">
+        <button class="chip on" data-tab="drivers">车手</button>
+        <button class="chip" data-tab="teams">车队</button>
+      </div>
+      <table id="standings"></table>
+      <button class="more" id="more">展开全部</button>
+    </div>
+    <div class="panel" id="videos"></div>
+    <div class="panel" id="reddit"></div>
+  </aside>
+</main>
+
+<div class="reader" id="reader">
+  <div class="reader-bar"><div class="inner">
+    <button class="back" id="back">← 返回新闻列表</button>
+    <div class="logo" style="font-size:16px"><b>F1</b>中文速递</div>
+  </div></div>
+  <article id="article"></article>
+</div>
+
+<footer id="footer"></footer>
+
+<script>
+const RAW = /*__DATA__*/null;   // 本地版是明文数据；云端版是加密数据，要输密码解开
+let DATA = null;
+const TEAM_COLORS = {
+  "Red Bull": "#3671C6", "Ferrari": "#E8002D", "Mercedes": "#27F4D2", "McLaren": "#FF8000",
+  "Aston Martin": "#229971", "Alpine": "#FF87BC", "Williams": "#64C4FF", "Haas": "#B6BABD",
+  "Sauber": "#52E252", "Audi": "#F50537", "RB": "#6692FF", "Racing Bulls": "#6692FF", "Cadillac": "#C8A951",
+};
+const teamColor = (name) => { for (const k in TEAM_COLORS) if ((name || "").includes(k)) return TEAM_COLORS[k]; return "#555"; };
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const $ = (id) => document.getElementById(id);
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+                set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+
+function ago(iso) {
+  const m = Math.round((Date.now() - new Date(iso)) / 60000);
+  if (m < 60) return `${Math.max(1, m)} 分钟前`;
+  if (m < 60 * 24) return `${Math.round(m / 60)} 小时前`;
+  return `${Math.round(m / 1440)} 天前`;
+}
+const bj = (iso) => new Date(iso).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false,
+  month: "numeric", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" });
+
+// “新”：上次看页面之后才抓到的新闻
+const lastVisit = store.get("f1-last-visit") || "";
+const isNew = (s) => lastVisit && s.added > lastVisit;
+
+// ---------- 今日要闻 ----------
+function renderDigest() {
+  const d = DATA.digest || {};
+  if (!d.points || !d.points.length) return;
+  $("digest").innerHTML = `<div class="digest"><h2>今日要闻 <small>AI 整理 · ${esc(d.when || "")}</small></h2>
+    <ol>${d.points.map((p) => `<li>${esc(p)}</li>`).join("")}</ol></div>`;
+}
+
+// ---------- 新闻 ----------
+let kindFilter = store.get("f1-kind") || "全部";
+function renderFilters() {
+  const kinds = ["全部", ...new Set(DATA.stories.map((n) => n.zh_kind).filter(Boolean))];
+  if (!kinds.includes(kindFilter)) kindFilter = "全部";
+  $("filters").innerHTML = kinds.map((k) => `<button class="chip ${k === kindFilter ? "on" : ""}">${esc(k)}</button>`).join("");
+  $("filters").querySelectorAll("button").forEach((b) => b.onclick = () => {
+    kindFilter = b.textContent; store.set("f1-kind", kindFilter); renderFilters(); renderNews();
+  });
+}
+function renderNews() {
+  const list = DATA.stories.filter((n) => kindFilter === "全部" || n.zh_kind === kindFilter);
+  if (!list.length) { $("news").innerHTML = `<div class="empty">暂时没有新闻</div>`; return; }
+  $("news").innerHTML = list.map((n) => {
+    const others = n.others || [];
+    return `
+    <a class="card ${n.img ? "" : "noimg"}" href="#a/${DATA.stories.indexOf(n)}">
+      ${n.img ? `<img class="thumb" src="${esc(n.img)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('noimg');this.remove()">` : ""}
+      <div class="body">
+        <div class="meta">${isNew(n) ? `<span class="new">新</span>` : ""}<span class="kind">${esc(n.zh_kind || "其他")}</span><span>${esc(n.source)}</span><span>·</span><span>${ago(n.time)}</span></div>
+        <div class="title">${esc(n.zh_title)}</div>
+        ${n.zh_summary ? `<div class="summary">${esc(n.zh_summary)}</div>` : ""}
+        ${others.length ? `<div class="also">另有 <b>${others.length}</b> 家报道：${esc([...new Set(others.map((o) => o.source))].join("、"))}</div>` : ""}
+        ${(n.zh_tags || []).length ? `<div class="tags">${n.zh_tags.map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</div>` : ""}
+      </div>
+    </a>`;
+  }).join("");
+}
+
+// ---------- 下一站 ----------
+function renderNext() {
+  const nx = DATA.f1 && DATA.f1.next;
+  if (!nx) { $("next").innerHTML = `<h2>下一站</h2><div class="race-sub">赛季已结束或暂时拿不到赛程</div>`; return; }
+  const race = nx.sessions[nx.sessions.length - 1];
+  $("next").innerHTML = `
+    <h2>下一站 · 第 ${esc(nx.round)} 站</h2>
+    <div class="race-name">${esc(nx.name_zh || nx.name)}</div>
+    <div class="race-sub">${esc(nx.circuit_zh || nx.circuit)} · ${esc(nx.country_zh || nx.country)}</div>
+    <div class="countdown" id="cd"></div>
+    <table class="sessions">${nx.sessions.map((s) => `<tr data-utc="${s.utc}"><td>${s.name}</td><td>${bj(s.utc)}</td></tr>`).join("")}</table>`;
+  const tick = () => {
+    const now = Date.now();
+    const upcoming = nx.sessions.find((s) => new Date(s.utc) > now);
+    $("next").querySelectorAll(".sessions tr").forEach((tr) => {
+      tr.classList.toggle("done", new Date(tr.dataset.utc) <= now);
+      tr.classList.toggle("next", !!upcoming && tr.dataset.utc === upcoming.utc);
+    });
+    const target = upcoming || race;
+    let s = Math.max(0, Math.floor((new Date(target.utc) - now) / 1000));
+    const d = Math.floor(s / 86400); s %= 86400;
+    const h = Math.floor(s / 3600); s %= 3600;
+    const m = Math.floor(s / 60);
+    $("cd").innerHTML = [[d, "天"], [h, "时"], [m, "分"]].map(([v, u]) => `<div><b>${String(v).padStart(2, "0")}</b><span>${u}</span></div>`).join("") +
+      `<div><b style="font-size:15px;line-height:36px">${esc(upcoming ? upcoming.name : "已结束")}</b><span>距离</span></div>`;
+  };
+  tick();
+  setInterval(tick, 30000);
+}
+
+// ---------- 上一站赛果 ----------
+let lastTab = "race";
+function renderLast() {
+  const L = (DATA.f1 && DATA.f1.last) || {};
+  if (!L.race) { $("last").style.display = "none"; return; }
+  const rows = lastTab === "race" ? L.race : (L.quali || []);
+  $("last").innerHTML = `
+    <h2>上一站 · ${esc(L.name_zh || L.name)}</h2>
+    <div class="tabs"><button class="chip ${lastTab === "race" ? "on" : ""}" data-l="race">正赛</button>
+      ${L.quali ? `<button class="chip ${lastTab === "quali" ? "on" : ""}" data-l="quali">排位</button>` : ""}</div>
+    <table>${rows.map((r) => `<tr><td class="pos">${r.pos}</td>
+      <td class="who" style="--team:${teamColor(r.team)}">${esc(r.zh || r.name)}<span class="team">${esc(r.team_zh || r.team)}</span></td>
+      <td class="num light">${esc(r.time)}</td>${lastTab === "race" ? `<td class="num">${esc(r.pts)}</td>` : ""}</tr>`).join("")}</table>`;
+  $("last").querySelectorAll("[data-l]").forEach((b) => b.onclick = () => { lastTab = b.dataset.l; renderLast(); });
+}
+
+// ---------- 积分榜 ----------
+let tab = "drivers", expanded = false;
+function renderStandings() {
+  const f1 = DATA.f1 || {};
+  const rows = (tab === "drivers" ? f1.drivers : f1.teams) || [];
+  const shown = expanded ? rows : rows.slice(0, 10);
+  $("standings").innerHTML = shown.map((r) => `
+    <tr><td class="pos">${r.pos}</td>
+      <td class="who" style="--team:${teamColor(tab === "drivers" ? r.team : r.name)}">
+        ${esc(r.zh || r.name)}${tab === "drivers" ? `<span class="team">${esc(r.team_zh || r.team)}</span>` : ""}</td>
+      <td class="num">${r.pts}</td></tr>`).join("") || `<tr><td class="empty">暂时拿不到积分榜</td></tr>`;
+  $("more").style.display = rows.length > 10 ? "" : "none";
+  $("more").textContent = expanded ? "收起" : `展开全部（${rows.length}）`;
+}
+$("stabs").querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => {
+  tab = b.dataset.tab;
+  $("stabs").querySelectorAll("[data-tab]").forEach((x) => x.classList.toggle("on", x === b));
+  renderStandings();
+});
+$("more").onclick = () => { expanded = !expanded; renderStandings(); };
+
+// ---------- 视频和社区 ----------
+function renderExtras() {
+  const v = DATA.videos || [];
+  $("videos").innerHTML = v.length ? `<h2>官方视频</h2><div class="vids">${v.map((x) => `
+    <a class="vid" href="${esc(x.link)}" target="_blank" rel="noopener">
+      ${x.img ? `<img src="${esc(x.img)}" loading="lazy">` : `<div></div>`}
+      <div>${esc(x.zh_title)}<span>${ago(x.time)}</span></div></a>`).join("")}</div>` : "";
+  if (!v.length) $("videos").style.display = "none";
+  const r = DATA.reddit || [];
+  $("reddit").innerHTML = r.length ? `<h2>车迷热议 · Reddit</h2><div class="posts">${r.map((x) =>
+    `<a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.zh_title)}</a>`).join("")}</div>` : "";
+  if (!r.length) $("reddit").style.display = "none";
+}
+
+// ---------- 中文阅读页（地址 #a/编号，浏览器后退键可以返回） ----------
+let listScroll = 0;
+function route() {
+  const m = location.hash.match(/^#a\/(\d+)$/);
+  const reader = $("reader");
+  const n = m && DATA.stories[+m[1]];
+  if (!n) {
+    if (reader.classList.contains("open")) {
+      reader.classList.remove("open");
+      document.body.style.overflow = "";
+      window.scrollTo(0, listScroll);
+    }
+    return;
+  }
+  if (!reader.classList.contains("open")) listScroll = window.scrollY;
+  const strip = (s) => String(s || "").replace(/[\s“”"'‘’，。,.:：！!？?、]/g, "");
+  const overlap = (a, b) => { const s = new Set(b); return [...a].filter((c) => s.has(c)).length / Math.max(1, a.length); };
+  let body = n.zh_body || [];
+  if (body.length > 1 && body[0].length < 60 && overlap(strip(body[0]), strip(n.zh_title)) >= 0.6) body = body.slice(1);
+  const others = n.others || [];
+  $("article").innerHTML = `
+    <div class="meta"><span class="kind">${esc(n.zh_kind || "其他")}</span><span>${esc(n.source)}</span><span>·</span><span>${ago(n.time)}</span></div>
+    <h1>${esc(n.zh_title)}</h1>
+    <div class="lead">${esc(n.title)}</div>
+    ${n.img ? `<img class="hero" src="${esc(n.img)}" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}
+    ${body.length ? body.map((p) => `<p>${esc(p)}</p>`).join("")
+      : `<div class="note">${esc(n.zh_summary || "")}<br><br>这篇原文抓不到正文（可能是直播页、视频，或还没来得及翻译），先看摘要。</div>`}
+    ${(n.zh_tags || []).length ? `<div class="tags" style="margin-top:14px">${n.zh_tags.map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</div>` : ""}
+    <a class="src" href="${esc(n.link)}" target="_blank" rel="noopener">查看原文（${esc(n.source)}）↗</a>
+    ${others.length ? `<div class="others"><h3>其他媒体的报道（${others.length}）</h3>${others.map((o) => `
+      <a class="other" href="${esc(o.link)}" target="_blank" rel="noopener">
+        <b>${esc(o.zh_title)}</b><span>${esc(o.source)} · ${ago(o.time)}${o.zh_summary ? " · " + esc(o.zh_summary) : ""}</span></a>`).join("")}</div>` : ""}`;
+  reader.classList.add("open");
+  reader.scrollTop = 0;
+  document.body.style.overflow = "hidden";
+}
+addEventListener("hashchange", route);
+$("back").onclick = () => { if (history.length > 1 && location.hash) history.back(); else location.hash = ""; };
+addEventListener("keydown", (e) => { if (e.key === "Escape" && location.hash) $("back").click(); });
+
+// ---------- 自动刷新：后台定时更新了文件，网页每 5 分钟重新载入一次（看文章时不打扰） ----------
+setInterval(() => {
+  if (document.hidden || $("reader").classList.contains("open")) return;
+  try { sessionStorage.setItem("f1-scroll", String(window.scrollY)); } catch (e) {}
+  location.reload();
+}, 5 * 60 * 1000);
+try {
+  const y = +sessionStorage.getItem("f1-scroll");
+  if (y) { sessionStorage.removeItem("f1-scroll"); requestAnimationFrame(() => window.scrollTo(0, y)); }
+} catch (e) {}
+
+function boot() {
+  setTimeout(() => store.set("f1-last-visit", DATA.generated), 15000);
+  const newCount = DATA.stories.filter(isNew).length;
+  $("updated").innerHTML = `更新于 ${esc(DATA.updated)}` +
+    (DATA.f1 && DATA.f1.round ? ` · ${DATA.f1.season} 赛季第 ${DATA.f1.round} 站后积分` : "") +
+    (newCount ? `<span class="newcount">${newCount} 条新</span>` : "");
+  $("footer").textContent = `新闻来源：${(DATA.sources || []).join("、")}；视频：F1 官方 YouTube；社区：Reddit r/formula1。` +
+    `中文由 AI 翻译整理，同一事件的多家报道合并为一条。积分、赛程与赛果：Jolpica F1 API。时间均为北京时间。`;
+  renderDigest();
+  renderFilters();
+  renderNews();
+  renderNext();
+  renderLast();
+  renderStandings();
+  renderExtras();
+  route();
+}
+
+// ---------- 密码解锁（云端加密版） ----------
+const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+async function decrypt(password) {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: b64(RAW.salt), iterations: RAW.iter },
+    base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(RAW.iv) }, key, b64(RAW.ct));
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+async function unlock() {
+  const saved = store.get("f1-pass");
+  if (saved) {
+    try { DATA = await decrypt(saved); return boot(); } catch (e) { store.set("f1-pass", ""); }
+  }
+  document.querySelector("main").style.display = "none";
+  const box = document.createElement("form");
+  box.innerHTML = `<div class="panel" style="max-width:360px;margin:15vh auto 0;text-align:center">
+    <div class="logo" style="font-size:22px;margin-bottom:8px"><b>F1</b>中文速递</div>
+    <div class="race-sub" style="margin-bottom:14px">私人网站，输入密码查看（这台设备之后会记住）</div>
+    <input id="pw" type="password" autocomplete="current-password" placeholder="密码"
+      style="width:100%;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-size:16px">
+    <button class="chip on" style="width:100%;margin-top:12px;padding:9px;font-size:15px">进入</button>
+    <div id="pwerr" style="color:#ff8a80;font-size:13px;margin-top:8px"></div></div>`;
+  document.body.insertBefore(box, document.querySelector("main"));
+  box.onsubmit = async (e) => {
+    e.preventDefault();
+    const pw = $("pw").value;
+    try {
+      DATA = await decrypt(pw);
+      store.set("f1-pass", pw);
+      box.remove();
+      document.querySelector("main").style.display = "";
+      boot();
+    } catch (err) {
+      $("pwerr").textContent = "密码不对，再试一次";
+    }
+  };
+}
+if (RAW && RAW.enc) unlock(); else { DATA = RAW; boot(); }
+</script>
+</body>
+</html>
