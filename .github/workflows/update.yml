@@ -1,15 +1,19 @@
 name: 更新 F1 中文速递
 
+# 怎么保证按时更新：
+# GitHub 自带的定时触发（schedule）经常被推迟甚至跳过，所以每次运行结束时，
+# 会自己等一段时间（比赛周末 10 分钟、平时 30 分钟）再触发下一次，一环扣一环。
+# 下面的 schedule 只是备用：万一这条链断了，它会把链重新接上。
 on:
   schedule:
-    - cron: "*/30 * * * 1-4"    # 周一到周四（UTC）：每 30 分钟
-    - cron: "*/10 * * * 5,6,0"  # 周五到周日（比赛周末）：每 10 分钟
+    - cron: "17 */2 * * *"      # 备用：每 2 小时一次（避开整点，GitHub 整点最拥挤）
   workflow_dispatch:            # 也可以在 Actions 页面手动点“Run workflow”
 
 permissions:
   contents: read
   pages: write
   id-token: write
+  actions: write                # 用来触发下一次运行
 
 concurrency:
   group: f1-update
@@ -18,10 +22,10 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 60
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy2.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
@@ -61,3 +65,40 @@ jobs:
 
       - id: deploy
         uses: actions/deploy-pages@v4
+        continue-on-error: true   # GitHub Pages 偶尔发布失败，下一步再试一次
+
+      - id: deploy2
+        name: 发布失败时重试一次
+        if: steps.deploy.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+
+      - name: 预约下一次更新
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          wait=$(python - <<'EOF'
+          import json, datetime as dt
+          try:
+              w = json.load(open("cache.json")).get("__meta__", {}).get("weekend")
+          except Exception:
+              w = None
+          now = dt.datetime.now(dt.timezone.utc)
+          if w:
+              a = dt.datetime.fromisoformat(w[0].replace("Z", "+00:00")) - dt.timedelta(hours=2)
+              b = dt.datetime.fromisoformat(w[1].replace("Z", "+00:00")) + dt.timedelta(hours=4)
+              if a <= now <= b:
+                  print(600); raise SystemExit
+          print(1800)
+          EOF
+          )
+          echo "等 $wait 秒后触发下一次"
+          sleep "$wait"
+          # 已经有别的运行在排队（比如备用定时触发的），就不再重复触发
+          busy=$(gh run list -R "$GITHUB_REPOSITORY" -w update.yml -L 10 --json status \
+                 -q '[.[] | select(.status != "completed")] | length')
+          if [ "$busy" -le 1 ]; then
+            gh workflow run update.yml -R "$GITHUB_REPOSITORY" --ref main
+          else
+            echo "已有运行在排队，不重复触发"
+          fi
