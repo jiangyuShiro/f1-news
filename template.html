@@ -25,6 +25,12 @@
   main { max-width: 1240px; margin: 0 auto; padding: 20px; display: grid; grid-template-columns: minmax(0,1fr) 360px; gap: 24px; }
   @media (max-width: 920px) { main { grid-template-columns: 1fr; } }
   @media (max-width: 560px) { .updated { font-size: 11px; } }
+  /* 快捷导航：手机上右边栏会排到新闻最下面，点这里直接跳过去 */
+  .jump { max-width: 1240px; margin: 0 auto; padding: 0 20px 8px; display: flex; gap: 6px; overflow-x: auto; }
+  .jump a { flex: none; font-size: 13px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 2px 12px; }
+  .jump a:hover { color: var(--text); border-color: #444857; }
+  @media (min-width: 921px) { .jump { display: none; } }
+  #news-top, aside .panel { scroll-margin-top: 96px; }
 
   .digest { background: linear-gradient(135deg, rgba(225,6,0,.16), rgba(225,6,0,.03) 60%), var(--panel);
     border: 1px solid rgba(225,6,0,.35); border-radius: var(--radius); padding: 16px 18px; margin-bottom: 18px; }
@@ -86,6 +92,24 @@
   .posts a { display: block; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; }
   .posts a:first-child { border-top: 0; }
   .empty { color: var(--muted); padding: 30px 0; text-align: center; }
+  /* 赛历 */
+  .cal-race { border-top: 1px solid var(--line); }
+  .cal-race:first-of-type { border-top: 0; }
+  .cal-head { width: 100%; display: grid; grid-template-columns: 30px 1fr auto; gap: 8px; align-items: center;
+    background: none; border: 0; color: var(--text); padding: 8px 0; cursor: pointer; text-align: left; }
+  .cal-head .rd { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .cal-head .dt { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .cal-race.done .cal-head { opacity: .45; }
+  .cal-race.next .cal-head .nm { color: var(--red); font-weight: 700; }
+  .badge { font-size: 11px; border-radius: 4px; padding: 0 5px; margin-left: 6px; vertical-align: 1px; }
+  .badge.sprint { background: #3a2f12; color: #f5c451; }
+  .badge.now { background: var(--red); color: #fff; }
+  .cal-sessions { display: none; padding: 0 0 8px 38px; }
+  .cal-race.open .cal-sessions { display: block; }
+  .cal-sessions div { display: flex; justify-content: space-between; font-size: 13px; padding: 3px 0; color: #c9cad1; }
+  .cal-sessions div span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .cal-sessions div.past { opacity: .45; }
+  .cal-list { max-height: 420px; overflow-y: auto; position: relative; }
   footer { max-width: 1240px; margin: 0 auto; padding: 10px 20px 30px; color: #5d606b; font-size: 12px; }
 
   /* ---------- 中文阅读页 ---------- */
@@ -114,18 +138,22 @@
 <header><div class="bar">
   <div class="logo"><b>F1</b>中文速递</div>
   <div class="updated" id="updated"></div>
-</div></header>
+</div>
+<nav class="jump">
+  <a href="#news-top">新闻</a><a href="#calendar">赛历</a><a href="#standings-panel">积分榜</a><a href="#last">赛果</a><a href="#next">下一站</a>
+</nav></header>
 
 <main>
-  <section>
+  <section id="news-top">
     <div id="digest"></div>
     <div class="filters" id="filters"></div>
     <div class="news" id="news"></div>
   </section>
   <aside>
     <div class="panel" id="next"></div>
+    <div class="panel" id="calendar"></div>
     <div class="panel" id="last"></div>
-    <div class="panel">
+    <div class="panel" id="standings-panel">
       <h2>积分榜</h2>
       <div class="tabs" id="stabs">
         <button class="chip on" data-tab="drivers">车手</button>
@@ -243,6 +271,37 @@ function renderNext() {
   setInterval(tick, 30000);
 }
 
+// ---------- 赛历：每一站的一练、二练、三练、冲刺、排位、正赛时间（北京时间） ----------
+function renderCalendar() {
+  const cal = (DATA.f1 && DATA.f1.calendar) || [];
+  if (!cal.length) { $("calendar").style.display = "none"; return; }
+  const now = Date.now();
+  const endOf = (r) => new Date(r.sessions[r.sessions.length - 1].utc).getTime() + 3 * 3600e3;
+  const nextIdx = cal.findIndex((r) => endOf(r) > now);
+  const dayOf = (iso) => new Date(iso).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", month: "numeric", day: "numeric" });
+  $("calendar").innerHTML = `<h2>${esc(cal[0].season || "")} 赛季赛历 · 共 ${cal.length} 站</h2>
+    <div class="cal-list">${cal.map((r, i) => {
+      const first = r.sessions[0].utc, race = r.sessions[r.sessions.length - 1].utc;
+      const live = new Date(first).getTime() - 2 * 3600e3 <= now && now <= endOf(r);
+      const cls = nextIdx < 0 || i < nextIdx ? "done" : i === nextIdx ? "next open" : "";
+      return `<div class="cal-race ${cls}" id="cal-${i}">
+        <button class="cal-head" data-i="${i}">
+          <span class="rd">R${esc(r.round)}</span>
+          <span class="nm">${esc(r.name_zh || r.name)}${r.sprint ? `<span class="badge sprint">冲刺</span>` : ""}${live ? `<span class="badge now">进行中</span>` : ""}</span>
+          <span class="dt">${dayOf(first)}–${dayOf(race)}</span>
+        </button>
+        <div class="cal-sessions">
+          <div style="color:var(--muted)"><span>${esc(r.circuit_zh || r.circuit)} · ${esc(r.country_zh || r.country)}</span><span></span></div>
+          ${r.sessions.map((s) => `<div class="${new Date(s.utc) < now ? "past" : ""}"><span>${s.name}</span><span>${bj(s.utc)}</span></div>`).join("")}
+        </div></div>`;
+    }).join("")}</div>`;
+  $("calendar").querySelectorAll(".cal-head").forEach((b) => b.onclick = () =>
+    $("cal-" + b.dataset.i).classList.toggle("open"));
+  // 赛历很长：自动滚到下一站附近
+  const target = nextIdx > 1 ? $("cal-" + (nextIdx - 1)) : null;
+  if (target) $("calendar").querySelector(".cal-list").scrollTop = target.offsetTop;
+}
+
 // ---------- 上一站赛果 ----------
 let lastTab = "race";
 function renderLast() {
@@ -265,10 +324,15 @@ function renderStandings() {
   const f1 = DATA.f1 || {};
   const rows = (tab === "drivers" ? f1.drivers : f1.teams) || [];
   const shown = expanded ? rows : rows.slice(0, 10);
-  $("standings").innerHTML = shown.map((r) => `
+  const lead = rows.length ? +rows[0].pts : 0;
+  $("standings").innerHTML = (rows.length ? `<tr style="color:var(--muted);font-size:12px"><td></td><td></td>
+      <td class="num light">胜场</td><td class="num light">落后</td><td class="num light">积分</td></tr>` : "") +
+    shown.map((r) => `
     <tr><td class="pos">${r.pos}</td>
       <td class="who" style="--team:${teamColor(tab === "drivers" ? r.team : r.name)}">
         ${esc(r.zh || r.name)}${tab === "drivers" ? `<span class="team">${esc(r.team_zh || r.team)}</span>` : ""}</td>
+      <td class="num light">${r.wins ?? ""}</td>
+      <td class="num light">${+r.pos === 1 ? "—" : "-" + (lead - +r.pts)}</td>
       <td class="num">${r.pts}</td></tr>`).join("") || `<tr><td class="empty">暂时拿不到积分榜</td></tr>`;
   $("more").style.display = rows.length > 10 ? "" : "none";
   $("more").textContent = expanded ? "收起" : `展开全部（${rows.length}）`;
@@ -357,6 +421,7 @@ function boot() {
   renderFilters();
   renderNews();
   renderNext();
+  renderCalendar();
   renderLast();
   renderStandings();
   renderExtras();

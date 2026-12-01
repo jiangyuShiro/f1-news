@@ -29,7 +29,7 @@ OUT = HERE / "index.html"
 TEMPLATE = HERE / "template.html"
 LOG = HERE / "update.log"
 LOCK = HERE / ".updating"
-MODEL = "gpt-6-luna"
+MODEL = "gpt-6.1-terra"    # 翻译质量比 luna 好，贵一些但额度用不完
 MAX_STORIES = 100          # 页面上最多显示多少条新闻（同一事件多家报道算一条）
 MAX_AGE = timedelta(hours=72)
 BATCH = 10
@@ -102,8 +102,22 @@ def sid_of(link):
 
 
 def ask_json(client, prompt):
-    r = client.responses.create(model=MODEL, input=prompt, text={"format": {"type": "json_object"}})
+    r = client.responses.create(model=MODEL, input=prompt, reasoning={"effort": "low"},
+                                text={"format": {"type": "json_object"}})
     return json.loads(r.output_text)
+
+
+# 不是 F1 的新闻（MotoGP、超级摩托、印地赛车、BBC 的其他赛车栏目等）按网址直接剔除
+OFF_TOPIC = re.compile(r"motogp|/moto[23]\b|superbike|/sbk|/wsbk|/indycar|/nascar|/formula-e|/wec/|/rally|"
+                       r"bbc\.co\.uk/iplayer|bbc\.co\.uk/sport/motorsport", re.I)
+
+
+def is_f1_link(source, link):
+    if OFF_TOPIC.search(link):
+        return False
+    if source.startswith("FormulaPassion") and "/f1/" not in link:
+        return False  # 这个意大利源把 MotoGP 等也混在一起，只要 F1 栏目
+    return True
 
 
 # ======================= 新闻 =======================
@@ -169,7 +183,7 @@ def fetch_news(cache):
             i["time"] = seen[i["link"]]
 
     cutoff = (now - MAX_AGE).isoformat()
-    items = [i for i in items if i["time"] >= cutoff]
+    items = [i for i in items if i["time"] >= cutoff and is_f1_link(i["source"], i["link"])]
     items.sort(key=lambda i: i["time"], reverse=True)
     uniq, keys = [], set()
     for i in items:
@@ -186,8 +200,10 @@ TRANSLATE_PROMPT = f"""你是 F1 中文媒体编辑。下面是一批新抓到�
 - tags：涉及的车队和车手，最多 4 个
 - kind：从 [比赛, 转会, 技术, 规则, 采访, 其他] 里选一个
 - same：如果这条和【已有新闻】或本批中更早的某条说的是同一件事（同一事件/同一消息的不同报道），填那条的 sid；否则填 null
+- f1：这条是不是 F1 相关新闻（F1 本身，或 F2/F3 等 F1 阶梯赛事）。MotoGP、超级摩托、印地赛车、纳斯卡、
+  WEC 耐力赛、拉力赛等其他赛事的新闻填 false；F1 车手/车队谈论别的赛事、但主角仍是 F1 的，填 true
 {NAMES_HINT}。
-只输出 JSON：{{"<sid>": {{"title": "", "summary": "", "tags": [], "kind": "", "same": null}}, ...}}
+只输出 JSON：{{"<sid>": {{"title": "", "summary": "", "tags": [], "kind": "", "same": null, "f1": true}}, ...}}
 """
 
 
@@ -214,14 +230,15 @@ def translate_news(client, items, cache):
             same = d.get("same")
             story = same if same in valid and same != sid else sid
             cache[i["link"]] = {"title": d.get("title") or i["title"], "summary": d.get("summary") or "",
-                                "tags": d.get("tags") or [], "kind": d.get("kind") or "其他", "story": story}
+                                "tags": d.get("tags") or [], "kind": d.get("kind") or "其他", "story": story,
+                                "f1": d.get("f1") is not False}
             existing.append({"sid": story, "title": cache[i["link"]]["title"]})
             valid.add(sid)
         log(f"  已翻译 {min(s + BATCH, len(todo))}/{len(todo)}")
     out = []
     for i in items:
         c = cache.get(i["link"])
-        if c and "title" in c:
+        if c and "title" in c and c.get("f1", True):
             i.update({"zh_title": c["title"], "zh_summary": c["summary"], "zh_tags": c["tags"],
                       "zh_kind": c["kind"], "story": c.get("story") or sid_of(i["link"])})
             out.append(i)
@@ -356,34 +373,52 @@ def jget(path):
     return json.loads(get(ERGAST + path))["MRData"]
 
 
+SESSION_NAMES = {"FirstPractice": "一练", "SecondPractice": "二练", "ThirdPractice": "三练",
+                 "SprintQualifying": "冲刺排位", "Sprint": "冲刺赛", "Qualifying": "排位赛"}
+
+
+def race_info(r):
+    sessions = [{"name": zh, "utc": f'{r[k]["date"]}T{r[k].get("time", "00:00:00Z")}'}
+                for k, zh in SESSION_NAMES.items() if k in r]
+    sessions.append({"name": "正赛", "utc": f'{r["date"]}T{r.get("time", "00:00:00Z")}'})
+    sessions.sort(key=lambda s: s["utc"])
+    return {"season": r.get("season"), "round": r["round"], "name": r["raceName"],
+            "circuit": r["Circuit"]["circuitName"], "country": r["Circuit"]["Location"]["country"],
+            "sessions": sessions, "sprint": "Sprint" in r}
+
+
 def fetch_f1_data():
     out = {}
     try:
         d = jget("driverStandings.json")["StandingsTable"]["StandingsLists"][0]
         out["round"], out["season"] = d["round"], d["season"]
-        out["drivers"] = [{"pos": s["position"], "pts": s["points"],
+        out["drivers"] = [{"pos": s["position"], "pts": s["points"], "wins": s.get("wins", "0"),
                            "name": f'{s["Driver"]["givenName"]} {s["Driver"]["familyName"]}',
                            "team": s["Constructors"][-1]["name"] if s["Constructors"] else ""}
                           for s in d["DriverStandings"]]
         c = jget("constructorStandings.json")["StandingsTable"]["StandingsLists"][0]
-        out["teams"] = [{"pos": s["position"], "pts": s["points"], "name": s["Constructor"]["name"]}
+        out["teams"] = [{"pos": s["position"], "pts": s["points"], "wins": s.get("wins", "0"),
+                         "name": s["Constructor"]["name"]}
                         for s in c["ConstructorStandings"]]
     except Exception as e:
         log(f"  积分榜获取失败：{str(e)[:80]}")
     try:
         races = jget("next.json")["RaceTable"]["Races"]
         if races:
-            r = races[0]
-            names = {"FirstPractice": "一练", "SecondPractice": "二练", "ThirdPractice": "三练",
-                     "SprintQualifying": "冲刺排位", "Sprint": "冲刺赛", "Qualifying": "排位赛"}
-            sessions = [{"name": zh, "utc": f'{r[k]["date"]}T{r[k]["time"]}'}
-                        for k, zh in names.items() if k in r and "time" in r[k]]
-            sessions.append({"name": "正赛", "utc": f'{r["date"]}T{r.get("time", "00:00:00Z")}'})
-            sessions.sort(key=lambda s: s["utc"])
-            out["next"] = {"round": r["round"], "name": r["raceName"], "circuit": r["Circuit"]["circuitName"],
-                           "country": r["Circuit"]["Location"]["country"], "sessions": sessions}
+            out["next"] = race_info(races[0])
     except Exception as e:
         log(f"  赛程获取失败：{str(e)[:80]}")
+    try:
+        # 整个赛季的赛历；本赛季全部比完了就看看下个赛季的赛历出来没有
+        cal = [race_info(r) for r in jget("races.json?limit=40")["RaceTable"]["Races"]]
+        if cal and cal[-1]["sessions"][-1]["utc"] < datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"):
+            season = int(jget("races.json?limit=1")["RaceTable"]["season"]) + 1
+            nxt = json.loads(get(f"https://api.jolpi.ca/ergast/f1/{season}/races.json?limit=40"))["MRData"]
+            if nxt["RaceTable"].get("Races"):
+                cal = [race_info(r) for r in nxt["RaceTable"]["Races"]]
+        out["calendar"] = cal
+    except Exception as e:
+        log(f"  赛历获取失败：{str(e)[:80]}")
     try:
         last = {}
         rr = jget("last/results.json")["RaceTable"]["Races"]
@@ -416,8 +451,9 @@ def translate_names(client, f1, cache):
     last = f1.get("last") or {}
     rows += last.get("race", []) + last.get("quali", [])
     wanted = {r.get(k) for r in rows for k in ("name", "team")}
-    if f1.get("next"):
-        wanted |= {f1["next"]["name"], f1["next"]["circuit"], f1["next"]["country"]}
+    races = ([f1["next"]] if f1.get("next") else []) + f1.get("calendar", [])
+    for r in races:
+        wanted |= {r["name"], r["circuit"], r["country"]}
     if last.get("name"):
         wanted.add(last["name"])
     todo = sorted(w for w in wanted if w and w not in names)
@@ -431,9 +467,9 @@ def translate_names(client, f1, cache):
         r["zh"] = zh(r.get("name"))
         if r.get("team"):
             r["team_zh"] = zh(r["team"])
-    if f1.get("next"):
+    for r in races:
         for k in ("name", "circuit", "country"):
-            f1["next"][k + "_zh"] = zh(f1["next"][k])
+            r[k + "_zh"] = zh(r[k])
     if last.get("name"):
         last["name_zh"] = zh(last["name"])
 
@@ -501,6 +537,10 @@ def should_run(cache):
 def main():
     auto = "--auto" in sys.argv
     cache = json.loads(CACHE.read_text(encoding="utf-8")) if CACHE.exists() else {}
+    # 换了翻译模型：旧缓存里的翻译作废，用新模型重翻一遍（看到的时间、配图这些保留）
+    if cache.get("__meta__", {}).get("model") != MODEL:
+        cache = {k: v for k, v in cache.items() if k in ("__seen__", "__img__", "__meta__")}
+        cache.setdefault("__meta__", {})["model"] = MODEL
     if auto and not should_run(cache):
         return
     if LOCK.exists() and time.time() - LOCK.stat().st_mtime < 20 * 60:
